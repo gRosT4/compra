@@ -49,7 +49,6 @@
       margin-bottom: 10px;
     }
 
-    /* Segmented control per canviar de vista dalt */
     .mode-switch {
       display: flex;
       background: var(--surface);
@@ -139,6 +138,7 @@
 
     .search-wrap {
       margin-top: 10px;
+      position: relative;
     }
 
     .search-input {
@@ -147,11 +147,29 @@
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 10px;
-      padding: 9px 12px;
+      padding: 9px 36px 9px 12px;
       font-size: 0.95rem;
       outline: none;
     }
     .search-input:focus { border-color: var(--primary); }
+
+    .clear-search {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--border);
+      border: none;
+      color: var(--text);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
 
     main {
       padding: 10px 12px;
@@ -425,7 +443,8 @@
     </div>
 
     <div class="search-wrap" id="search-wrap" style="display:none;">
-      <input type="search" id="search" class="search-input" placeholder="Cercar o crear article..." oninput="render()" />
+      <input type="text" id="search" class="search-input" placeholder="Cercar o crear article..." oninput="onSearchInput()" />
+      <button class="clear-search" id="clear-search" onclick="clearSearch()">✕</button>
     </div>
   </header>
 
@@ -511,7 +530,7 @@
 
     let items = [];
     let mode = 'buy'; // 'buy' | 'all'
-    let supFilter = 'ALL'; // 'ALL' | 'NONE' | 'Mer' | 'BA' | 'Plus' | 'Al' | 'Li' | 'Esc'
+    let supFilter = 'ALL';
     let dteFilter = false;
 
     const CAT_ORDER = [
@@ -557,6 +576,20 @@
       }).catch(() => toast('Error desant'));
     }
 
+    function onSearchInput() {
+      const s = document.getElementById('search');
+      document.getElementById('clear-search').style.display = s.value ? 'flex' : 'none';
+      render();
+    }
+
+    function clearSearch(focusInput = true) {
+      const s = document.getElementById('search');
+      s.value = '';
+      document.getElementById('clear-search').style.display = 'none';
+      if (focusInput) s.focus();
+      render();
+    }
+
     function setMode(m) {
       mode = m;
       document.getElementById('btn-mode-buy').classList.toggle('active', m === 'buy');
@@ -586,6 +619,15 @@
       it.comprar = !it.comprar;
       if (it.comprar && (!it.quantitat || it.quantitat < 1)) it.quantitat = 1;
       localStorage.setItem('compra_v2', JSON.stringify(items));
+
+      // Si s'ha seleccionat des de la cerca, buida automàticament el camp per a una nova cerca
+      const searchEl = document.getElementById('search');
+      if (mode === 'all' && searchEl && searchEl.value.trim() !== '') {
+        searchEl.value = '';
+        document.getElementById('clear-search').style.display = 'none';
+        searchEl.focus();
+      }
+
       render();
       toast(it.comprar ? `+ ${it.producte}` : `✓ ${it.producte}`);
       send({ action: 'toggleComprar', id: it.id, comprar: it.comprar, quantitat: it.quantitat });
@@ -611,7 +653,6 @@
         if (mode === 'buy' && !it.comprar) return false;
         if (dteFilter && !it.dte) return false;
 
-        // Filtre estricte de supermercat
         if (supFilter === 'NONE') {
           if (it.supermercat !== '') return false;
         } else if (supFilter !== 'ALL') {
@@ -637,7 +678,6 @@
         return;
       }
 
-      // Agrupem per passadís/categoria
       const groups = {};
       filtered.forEach(it => {
         const c = it.categoria || 'Altres';
@@ -725,7 +765,7 @@
       } else {
         const tmp = { id: 'tmp_' + Date.now(), ...data };
         items.push(tmp);
-        render();
+        clearSearch(false);
         toast('Afegit');
         const res = await send({ action: 'addItem', ...data });
         if (res) {
